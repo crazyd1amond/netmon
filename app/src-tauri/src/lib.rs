@@ -8,9 +8,14 @@ mod ws_server;
 mod db;
 mod habitat;
 mod encounter;
+mod visit;
+mod proxy_server;
+mod system_proxy;
 
 pub struct AppState {
     db: Arc<Mutex<Connection>>,
+    proxy_service: std::sync::Mutex<Option<String>>,
+    data_dir: std::path::PathBuf,
 }
 
 // ── Tauri commands ──────────────────────────────────────────
@@ -117,8 +122,30 @@ pub fn run() {
                 .expect("Failed to load species data");
             println!("Species data loaded (embedded)");
 
+            // Clean up stale proxy from previous crash
+            system_proxy::cleanup_stale_proxy(&data_dir);
+
+            // Set up system proxy
+            let proxy_service = if let Some(service) = system_proxy::detect_network_service() {
+                match system_proxy::enable_system_proxy(&service, 17346) {
+                    Ok(()) => {
+                        let _ = system_proxy::save_proxy_state(&data_dir, &service);
+                        Some(service)
+                    }
+                    Err(e) => {
+                        eprintln!("[proxy] Failed to enable system proxy: {}", e);
+                        None
+                    }
+                }
+            } else {
+                eprintln!("[proxy] No active network service found, proxy not enabled");
+                None
+            };
+
             app.manage(AppState {
                 db: Arc::new(Mutex::new(conn)),
+                proxy_service: std::sync::Mutex::new(proxy_service),
+                data_dir: data_dir.clone(),
             });
 
             let windows = app.webview_windows();
@@ -167,15 +194,32 @@ pub fn run() {
             }
 
             // Start WebSocket server
-            let app_handle = app.handle().clone();
+            let ws_handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
-                if let Err(e) = ws_server::start_websocket_server(app_handle).await {
+                if let Err(e) = ws_server::start_websocket_server(ws_handle).await {
                     eprintln!("WebSocket server error: {}", e);
+                }
+            });
+
+            // Start HTTP proxy server
+            let proxy_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(e) = proxy_server::start_proxy_server(proxy_handle).await {
+                    eprintln!("Proxy server error: {}", e);
                 }
             });
 
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app_handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                let state = app_handle.state::<AppState>();
+                if let Some(service) = state.proxy_service.lock().unwrap().as_ref() {
+                    let _ = system_proxy::disable_system_proxy(service);
+                }
+                system_proxy::remove_state_file(&state.data_dir);
+            }
+        });
 }

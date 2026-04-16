@@ -84,19 +84,30 @@ async function resetWindow() {
   await win.hide();
 }
 
-async function positionWindowRandomly() {
+async function positionNearCursor() {
   const monitor = await currentMonitor();
   if (!monitor) return;
   const { width, height } = monitor.size;
   const scale = monitor.scaleFactor;
   const winW = 180 * scale;
   const winH = 180 * scale;
-  const margin = 40 * scale;
-  const maxX = Math.max(0, width - winW - margin);
-  const maxY = Math.max(0, height - winH - margin);
-  const x = Math.floor(Math.random() * maxX) + Math.floor(margin / 2);
-  const y = Math.floor(Math.random() * maxY) + Math.floor(margin / 2);
-  await win.setPosition(new PhysicalPosition(x, y));
+
+  try {
+    const cursor = await win.cursorPosition();
+    const offsetX = (Math.random() - 0.5) * 200 * scale;
+    const offsetY = (Math.random() - 0.5) * 200 * scale;
+    let x = Math.round(cursor.x + offsetX - winW / 2);
+    let y = Math.round(cursor.y + offsetY - winH / 2);
+    x = Math.max(0, Math.min(x, width - winW));
+    y = Math.max(0, Math.min(y, height - winH));
+    await win.setPosition(new PhysicalPosition(x, y));
+  } catch {
+    // Fallback to random if cursor position unavailable
+    const margin = 40 * scale;
+    const x = Math.floor(Math.random() * Math.max(0, width - winW - margin)) + Math.floor(margin / 2);
+    const y = Math.floor(Math.random() * Math.max(0, height - winH - margin)) + Math.floor(margin / 2);
+    await win.setPosition(new PhysicalPosition(x, y));
+  }
 }
 
 async function showEncounter(payload: EncounterPayload) {
@@ -114,7 +125,7 @@ async function showEncounter(payload: EncounterPayload) {
   startIdleAnimation(payload.species_id);
   // Label stays hidden until catch.
 
-  await positionWindowRandomly();
+  await positionNearCursor();
   await win.setAlwaysOnTop(true);
   await win.show();
   await win.setFocus();

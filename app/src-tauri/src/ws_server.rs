@@ -1,8 +1,4 @@
-use tauri::{AppHandle, Emitter, Manager};
-use crate::AppState;
-use crate::db;
-use crate::habitat;
-use crate::encounter;
+use tauri::AppHandle;
 use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::net::TcpListener;
@@ -100,126 +96,20 @@ async fn handle_connection(
     Ok(())
 }
 
-/// Process a visit message and trigger encounter logic
 async fn process_visit(
     hostname: &str,
     timestamp: i64,
     app_handle: &AppHandle,
-    ws_stream: &mut WebSocketStream<tokio::net::TcpStream>,
+    ws_stream: &mut tokio_tungstenite::WebSocketStream<tokio::net::TcpStream>,
 ) -> Result<(), BoxError> {
-    // Get app state and clone the Arc to the database
-    let state = app_handle.state::<AppState>();
-    let db_arc = state.db.clone();
+    let spawned = crate::visit::process_visit(hostname, timestamp, app_handle).await?;
 
-    // Check cooldown
-    let last_spawn = tokio::task::spawn_blocking({
-        let hostname = hostname.to_string();
-        let db_arc = db_arc.clone();
-        move || {
-            let db = db_arc.lock().unwrap();
-            db::get_last_spawn_time(&db, &hostname)
-        }
-    }).await??;
-
-    let should_spawn = encounter::should_spawn(hostname, last_spawn, timestamp);
-
-    if !should_spawn {
-        // Still send ack but not spawned
-        let ack = serde_json::json!({ "type": "ack" });
-        ws_stream.send(Message::Text(ack.to_string())).await?;
-        return Ok(());
-    }
-
-    // Get all species
-    let all_species = tokio::task::spawn_blocking({
-        let db_arc = db_arc.clone();
-        move || {
-            let db = db_arc.lock().unwrap();
-            db::get_all_species(&db)
-        }
-    }).await??;
-
-    if all_species.is_empty() {
-        eprintln!("No species available in database");
-        let ack = serde_json::json!({ "type": "ack" });
-        ws_stream.send(Message::Text(ack.to_string())).await?;
-        return Ok(());
-    }
-
-    // Get or compute habitat pool
-    let pool_json = tokio::task::spawn_blocking({
-        let hostname = hostname.to_string();
-        let db_arc = db_arc.clone();
-        move || {
-            let db = db_arc.lock().unwrap();
-            db::get_cached_pool(&db, &hostname)
-        }
-    }).await??;
-
-    let pool_species_ids: Vec<String> = if let Some(json) = pool_json {
-        // Use cached pool
-        serde_json::from_str(&json).unwrap_or_else(|_| {
-            // Fallback to compute new pool if cache is invalid
-            habitat::hostname_to_pool(&hostname, &all_species)
-        })
+    if spawned {
+        let msg = serde_json::json!({ "type": "spawned", "hostname": hostname });
+        ws_stream.send(Message::Text(msg.to_string())).await?;
     } else {
-        // Compute new pool and cache it
-        let pool = habitat::hostname_to_pool(&hostname, &all_species);
-        let pool_json = serde_json::to_string(&pool)?;
-
-        tokio::task::spawn_blocking({
-            let hostname = hostname.to_string();
-            let db_arc = db_arc.clone();
-            move || {
-                let db = db_arc.lock().unwrap();
-                db::cache_pool(&db, &hostname, &pool_json, timestamp)
-            }
-        }).await??;
-
-        pool
-    };
-
-    // Convert species IDs to actual species objects
-    let pool_species: Vec<db::Species> = pool_species_ids
-        .iter()
-        .filter_map(|id| all_species.iter().find(|s| s.id == *id).cloned())
-        .collect();
-
-    // Roll encounter
-    let encountered_species = encounter::roll_encounter(&pool_species)
-        .unwrap_or_else(|| all_species[0].clone());
-
-    // Emit encounter:new event to frontend
-    let payload = serde_json::json!({
-        "species_id": encountered_species.id,
-        "name": encountered_species.name,
-        "rarity": encountered_species.rarity,
-        "asset_dir": encountered_species.asset_dir,
-        "hostname": hostname,
-        "ts": timestamp
-    });
-
-    app_handle.emit("encounter:new", payload).unwrap_or_else(|e| {
-        eprintln!("Failed to emit encounter:new event: {}", e);
-    });
-
-    // Update cooldown
-    tokio::task::spawn_blocking({
-        let hostname = hostname.to_string();
-        let db_arc = db_arc.clone();
-        move || {
-            let db = db_arc.lock().unwrap();
-            db::set_last_spawn_time(&db, &hostname, timestamp)
-        }
-    }).await??;
-
-    // Send spawned acknowledgment to extension
-    let spawned = serde_json::json!({
-        "type": "spawned",
-        "hostname": hostname
-    });
-    ws_stream.send(Message::Text(spawned.to_string())).await?;
-
-    println!("Encounter triggered for {}: {}", hostname, encountered_species.id);
+        let ack = serde_json::json!({ "type": "ack" });
+        ws_stream.send(Message::Text(ack.to_string())).await?;
+    }
     Ok(())
 }
