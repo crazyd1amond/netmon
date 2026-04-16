@@ -50,9 +50,9 @@
   - **动因**：`catch_rate`/`roll_catch` 会在 TASK-05 `attempt_catch` 中用到；`hostname_category` 见上条；`current_timestamp` 可能删。
   - **触发**：TASK-05 接入捕捉后重新检视，还没用到的就删。
 
-- [ ] [代理] 强制杀进程时系统代理未恢复，导致断网。
+- [x] [代理] 强制杀进程时系统代理未恢复，导致断网。
   - **动因**：`RunEvent::Exit` 回调在 kill -9 时不触发。crash recovery 在下次启动时清理，但如果用户不重启 Netmon 就会一直断网。
-  - **触发**：考虑用 launchd 守护进程或 signal handler (SIGTERM/SIGINT) 来确保代理恢复。或在系统设置中提供手动恢复指引。
+  - **解决**：添加 ctrlc signal handler 处理 SIGINT/SIGTERM，kill -9 仍靠 crash recovery。
 
 - [ ] [遭遇定位] 遭遇窗口应出现在浏览器窗口之上，目前在光标附近但可能在不同 Space。
   - **动因**：macOS 全屏 Space 限制，alwaysOnTop 只在同 Space 生效。cursor position 定位已实现但如果用户在全屏浏览器中仍可能看不到。

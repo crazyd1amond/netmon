@@ -77,6 +77,9 @@ pub async fn start_proxy_server(app_handle: AppHandle) -> Result<(), BoxError> {
                         if !msg.contains("Connection reset")
                             && !msg.contains("Broken pipe")
                             && !msg.contains("unexpected eof")
+                            && !msg.contains("timed out")
+                            && !msg.contains("Connection refused")
+                            && !msg.contains("nodename nor servname")
                         {
                             eprintln!("[proxy] client error: {}", msg);
                         }

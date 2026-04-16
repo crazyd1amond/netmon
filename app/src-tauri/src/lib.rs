@@ -21,6 +21,17 @@ pub struct AppState {
 // ── Tauri commands ──────────────────────────────────────────
 
 #[tauri::command]
+fn get_cursor_position(app: tauri::AppHandle) -> Result<(f64, f64), String> {
+    use tauri::Manager;
+    if let Some(win) = app.get_webview_window("main") {
+        let pos = win.cursor_position().map_err(|e| e.to_string())?;
+        Ok((pos.x, pos.y))
+    } else {
+        Err("no window".into())
+    }
+}
+
+#[tauri::command]
 fn greet(name: &str) -> String {
     format!("Hello, {}! You've been greeted from Rust!", name)
 }
@@ -109,6 +120,7 @@ pub fn run() {
             get_all_instances,
             set_companion,
             get_companion,
+            get_cursor_position,
         ])
         .setup(|app| {
             let data_dir = app
@@ -141,6 +153,19 @@ pub fn run() {
                 eprintln!("[proxy] No active network service found, proxy not enabled");
                 None
             };
+
+            // Signal handler: restore proxy on SIGINT/SIGTERM even if force-killed
+            {
+                let cleanup_dir = data_dir.clone();
+                let cleanup_service = proxy_service.clone();
+                ctrlc::set_handler(move || {
+                    if let Some(ref service) = cleanup_service {
+                        let _ = system_proxy::disable_system_proxy(service);
+                    }
+                    system_proxy::remove_state_file(&cleanup_dir);
+                    std::process::exit(0);
+                }).ok();
+            }
 
             app.manage(AppState {
                 db: Arc::new(Mutex::new(conn)),

@@ -93,16 +93,15 @@ async function positionNearCursor() {
   const winH = 180 * scale;
 
   try {
-    const cursor = await win.cursorPosition();
+    const [cx, cy] = await invoke<[number, number]>("get_cursor_position");
     const offsetX = (Math.random() - 0.5) * 200 * scale;
     const offsetY = (Math.random() - 0.5) * 200 * scale;
-    let x = Math.round(cursor.x + offsetX - winW / 2);
-    let y = Math.round(cursor.y + offsetY - winH / 2);
+    let x = Math.round(cx + offsetX - winW / 2);
+    let y = Math.round(cy + offsetY - winH / 2);
     x = Math.max(0, Math.min(x, width - winW));
     y = Math.max(0, Math.min(y, height - winH));
     await win.setPosition(new PhysicalPosition(x, y));
   } catch {
-    // Fallback to random if cursor position unavailable
     const margin = 40 * scale;
     const x = Math.floor(Math.random() * Math.max(0, width - winW - margin)) + Math.floor(margin / 2);
     const y = Math.floor(Math.random() * Math.max(0, height - winH - margin)) + Math.floor(margin / 2);
