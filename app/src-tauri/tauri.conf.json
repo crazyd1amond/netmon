@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "app",
+  "productName": "Netmon",
   "version": "0.1.0",
-  "identifier": "com.jojo.app",
+  "identifier": "com.jojo.netmon",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -27,6 +27,31 @@
         "title": "Encounter",
         "width": 180,
         "height": 180,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "resizable": false,
+        "focus": false,
+        "visible": false
+      },
+      {
+        "label": "collection",
+        "url": "collection.html",
+        "title": "仓库 — Netmon",
+        "width": 480,
+        "height": 560,
+        "visible": false,
+        "resizable": true,
+        "center": true
+      },
+      {
+        "label": "pet",
+        "url": "pet.html",
+        "title": "Pet",
+        "width": 128,
+        "height": 128,
         "transparent": true,
         "decorations": false,
         "alwaysOnTop": true,

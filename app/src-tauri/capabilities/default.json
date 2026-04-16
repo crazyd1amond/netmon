@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main and encounter windows",
-  "windows": ["main", "encounter"],
+  "description": "Capability for all windows",
+  "windows": ["main", "encounter", "collection", "pet"],
   "permissions": [
     "core:default",
     "core:window:allow-show",
@@ -16,6 +16,10 @@
     "core:window:allow-outer-size",
     "core:window:allow-set-focus",
     "core:window:allow-set-always-on-top",
+    "core:window:allow-start-dragging",
+    "global-shortcut:allow-is-registered",
+    "global-shortcut:allow-register",
+    "global-shortcut:allow-unregister",
     "opener:default"
   ]
 }

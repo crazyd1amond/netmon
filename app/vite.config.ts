@@ -14,6 +14,8 @@ export default defineConfig(async () => ({
       input: {
         main: resolve(__dirname, "index.html"),
         encounter: resolve(__dirname, "encounter.html"),
+        collection: resolve(__dirname, "collection.html"),
+        pet: resolve(__dirname, "pet.html"),
       },
     },
   },
