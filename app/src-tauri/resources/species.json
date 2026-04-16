@@ -1,0 +1,18 @@
+[
+  {
+    "id": "bitling",
+    "name": "比特灵",
+    "element": "ghost",
+    "rarity": "common",
+    "asset_dir": "assets/sprites/bitling",
+    "description": "由零散数据方块组成的最基础网络幽灵，好奇又胆小。"
+  },
+  {
+    "id": "cachix",
+    "name": "缓存兽",
+    "element": "gold",
+    "rarity": "common",
+    "asset_dir": "assets/sprites/cachix",
+    "description": "常出没于大型商业网站的贪婪小兽，总是抱着一个鼓鼓的数据包。"
+  }
+]

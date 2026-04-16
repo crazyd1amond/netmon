@@ -1,0 +1,58 @@
+# TODO · 延迟决策与待办清单
+
+> 所有在实现中被"先简化、以后再改"的决定、临时方案、已知但未修的问题都记在这里。
+> 新增条目格式：`- [ ] [类别] 简述 — **动因**：为什么先这么做；**触发**：什么时候应该回头处理。`
+> 完成后改为 `- [x]`，保留条目不要删。
+
+## 架构与设计
+
+- [ ] [资源加载] 精灵 PNG 目前走 **方案 A**（复制到 `app/src/assets/` 由 Vite 打包进 bundle）。
+  - **动因**：MVP 阶段素材少、路径问题越少越好。
+  - **触发**：素材数量超过 ~50 张，或需要支持玩家自定义/热更新素材时，升级到 **方案 B**（Tauri `convertFileSrc` + `assetProtocol` 白名单），改动面仅为 `<img src>` 写法，核心逻辑不变。
+
+- [ ] [数据库] `rusqlite::Connection` 用 `Arc<Mutex<Connection>>` 管理。
+  - **动因**：Tauri 单进程够用，写入量小。
+  - **触发**：如果出现长时间持锁（>50ms）或多并发写入竞争，换成连接池（`r2d2_sqlite`）或把 DB 访问收敛到单独的 actor 任务。
+
+- [ ] [遭遇冷却] `COOLDOWN_SECONDS = 10 * 60` 硬编码在 `encounter.rs`。
+  - **动因**：MVP 不做配置系统。
+  - **触发**：做设置面板时移到用户配置。
+
+- [ ] [栖息地池] `hostname_to_pool` 现在对所有 host 一视同仁，没用到 `hostname_category`。
+  - **动因**：分类函数写好了但 MVP 不接入，避免"社交网站只出社交精灵"这种强耦合限制测试数据。
+  - **触发**：精灵种类 ≥10 且想做主题化栖息地时接入。
+
+- [ ] [窗口透明] 遭遇窗口目前用 `transparent: false` + 深色背景，非真正透明浮窗。
+  - **动因**：macOS 下 Tauri 2 的 `transparent: true` + `macos-private-api` 存在首帧全透明不渲染的问题。调试确认 show() 成功但用户看不到。
+  - **触发**：研究 macOS WKWebView 透明窗口的正确姿势（可能需要在 show() 前预渲染一帧），或等 Tauri 上游修复。改动面：tauri.conf.json + encounter.css。
+
+- [ ] [全屏置顶] `alwaysOnTop` 在 macOS 全屏 Space 中无效（仅桌面 Space 生效）。
+  - **动因**：macOS 系统级限制，全屏 app 在独立 Space，alwaysOnTop 只在同 Space 内生效。
+  - **触发**：需要 Objective-C 桥接设置 `NSWindow.collectionBehavior = .canJoinAllSpaces + .fullScreenAuxiliary`，通过 Tauri plugin 或 raw FFI 实现。
+
+- [ ] [系统托盘] 主窗口已隐藏，但目前没有托盘图标。用户无法从 UI 退出或打开仓库。
+  - **动因**：MVP 先跑通遭遇/捕捉/桌宠链路，托盘非关键路径。dev 模式可 Ctrl+C 退出。
+  - **触发**：TASK-06（仓库窗口）时一起做，用 Tauri 的 `tray` API 加菜单项（打开仓库 / 退出）。
+
+## 素材与占位
+
+- [ ] [素材] 目前仅 `bitling/idle_01.png` 一帧是"像样的"，其余为纯色占位。
+  - **动因**：验证流程优先。
+  - **触发**：TASK-05 / TASK-06 功能做完后补完 `idle_01-04` + `walk_01-04` × 2 只精灵共 16 张。
+
+- [ ] [素材] 只有 2 只精灵（bitling / cachix）。
+  - **动因**：MVP 验证够用。
+  - **触发**：MVP 打通后扩充到 6~8 只，覆盖 common/rare/epic/legendary 各档，便于测试抽卡分布。
+
+## 已知但未修的警告
+
+- [ ] [warnings] `habitat::hostname_category`、`encounter::catch_rate`、`roll_catch`、`current_timestamp` 有 dead_code 告警。
+  - **动因**：`catch_rate`/`roll_catch` 会在 TASK-05 `attempt_catch` 中用到；`hostname_category` 见上条；`current_timestamp` 可能删。
+  - **触发**：TASK-05 接入捕捉后重新检视，还没用到的就删。
+
+## 未开始的任务
+
+- [ ] TASK-05 · 遭遇窗口 + 捕捉交互（进行中）
+- [ ] TASK-06 · 仓库窗口 + 全局快捷键 + 桌宠
+- [ ] TASK-07 · 浏览器扩展（background.js + manifest）
+- [ ] TASK-08 · 打包 + 端到端测试
