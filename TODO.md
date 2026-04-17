@@ -26,9 +26,9 @@
   - **动因**：macOS 下 Tauri 2 的 `transparent: true` + `macos-private-api` 存在首帧全透明不渲染的问题。调试确认 show() 成功但用户看不到。
   - **触发**：研究 macOS WKWebView 透明窗口的正确姿势（可能需要在 show() 前预渲染一帧），或等 Tauri 上游修复。改动面：tauri.conf.json + encounter.css。
 
-- [ ] [全屏置顶] `alwaysOnTop` 在 macOS 全屏 Space 中无效（仅桌面 Space 生效）。
+- [x] [全屏置顶] `alwaysOnTop` 在 macOS 全屏 Space 中无效（仅桌面 Space 生效）。
   - **动因**：macOS 系统级限制，全屏 app 在独立 Space，alwaysOnTop 只在同 Space 内生效。
-  - **触发**：需要 Objective-C 桥接设置 `NSWindow.collectionBehavior = .canJoinAllSpaces + .fullScreenAuxiliary`，通过 Tauri plugin 或 raw FFI 实现。
+  - **解决**：TASK-V2-01 用 NSPanel + `NonactivatingPanel` styleMask + `CanJoinAllSpaces | FullScreenAuxiliary` collectionBehavior 实现。在 `native_overlay.rs` 中把 Tauri 的 NSWindow 的 contentView 移入新建的 NSPanel，hide 原窗口。
 
 - [ ] [系统托盘] 主窗口已隐藏，但目前没有托盘图标。用户无法从 UI 退出或打开仓库。
   - **动因**：MVP 先跑通遭遇/捕捉/桌宠链路，托盘非关键路径。dev 模式可 Ctrl+C 退出。
@@ -54,9 +54,9 @@
   - **动因**：`RunEvent::Exit` 回调在 kill -9 时不触发。crash recovery 在下次启动时清理，但如果用户不重启 Netmon 就会一直断网。
   - **解决**：添加 ctrlc signal handler 处理 SIGINT/SIGTERM，kill -9 仍靠 crash recovery。
 
-- [ ] [遭遇定位] 遭遇窗口应出现在浏览器窗口之上，目前在光标附近但可能在不同 Space。
+- [x] [遭遇定位] 遭遇窗口应出现在浏览器窗口之上，目前在光标附近但可能在不同 Space。
   - **动因**：macOS 全屏 Space 限制，alwaysOnTop 只在同 Space 生效。cursor position 定位已实现但如果用户在全屏浏览器中仍可能看不到。
-  - **触发**：需要 NSWindow `canJoinAllSpaces` + `fullScreenAuxiliary` 通过 Tauri plugin 或 raw FFI 实现。
+  - **解决**：TASK-V2-01 NSPanel 方案解决。
 
 - [ ] [代理噪声] `Operation timed out` 错误日志过多，应静默处理。
   - **动因**：部分目标服务器连接慢，不影响功能但日志刷屏。
@@ -68,7 +68,28 @@
 
 ## 任务进度
 
+### MVP (v1.0) — 全部完成
+- [x] TASK-01 ~ TASK-04 · 脚手架、WebSocket、SQLite、遭遇逻辑
 - [x] TASK-05 · 遭遇窗口 + 捕捉交互
 - [x] TASK-06 · 仓库窗口 + 全局快捷键 + 桌宠
 - [x] TASK-07 · 本地代理捕获域名（替代浏览器扩展）
-- [ ] TASK-08 · 打包 + 端到端测试
+
+### v2.0
+- [x] TASK-V2-01 · NSPanel 全屏覆盖
+- [ ] TASK-V2-02 · 系统托盘
+- [ ] TASK-V2-03 · 扩充精灵
+- [ ] TASK-V2-04 · 打包 + 端到端测试
+
+## v2.0 新增延迟决策
+
+- [ ] [桌宠拖拽] 拖拽用 JS `mousemove` 全局监听 + `overlay_set_position`，不是 macOS 原生 `startDragging`。
+  - **动因**：NSPanel 的原 NSWindow 已被 `orderOut` 隐藏，Tauri 的 `startDragging()` 不再作用于可见面板。JS 方案简单够用。
+  - **触发**：如果快速拖拽时鼠标跑出面板导致丢失追踪，或需要跨屏拖拽，改用 Rust 层 `NSEvent.addGlobalMonitorForEvents` 实现全局鼠标追踪。
+
+- [ ] [坐标换算] `overlay_set_position` 约定使用 **屏幕点**（logical points），JS 需手动除以 `scaleFactor` 把 `monitor.size`、`get_cursor_position` 从物理像素转为点。
+  - **动因**：NSPoint 原生就是点，JS 转换成本低，Rust 侧无需拿 `backingScaleFactor`。
+  - **触发**：未来加多显示器支持时需重新梳理（不同显示器可能不同 DPI）。
+
+- [ ] [多显示器] 当前仅支持单屏。`setFrameOrigin` 使用全局屏幕坐标，但 JS 侧用 `currentMonitor()` 计算位置，多屏可能有偏差。
+  - **动因**：MVP 单屏就够。
+  - **触发**：用户反馈多屏位置不对时处理。

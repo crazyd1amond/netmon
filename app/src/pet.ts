@@ -1,5 +1,4 @@
-import { getCurrentWindow, currentMonitor } from "@tauri-apps/api/window";
-import { PhysicalPosition } from "@tauri-apps/api/dpi";
+import { currentMonitor } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
@@ -29,12 +28,14 @@ type CompanionPayload = {
   is_companion: boolean;
 } | null;
 
-const win = getCurrentWindow();
+const LABEL = "pet";
 let frameTimer: number | null = null;
 let walkTimer: number | null = null;
 let walkResumeTimer: number | null = null;
 let dragging = false;
 let currentSpecies: string | null = null;
+let currentX = 0;
+let currentY = 0;
 
 function dlog(msg: string) {
   console.log("[pet]", msg);
@@ -57,23 +58,29 @@ function startIdleAnimation(speciesId: string) {
   }, 250);
 }
 
+async function setPosition(x: number, y: number) {
+  currentX = x;
+  currentY = y;
+  await invoke("overlay_set_position", { label: LABEL, x, y });
+}
+
 async function walkRandomly() {
   if (dragging) return;
   const monitor = await currentMonitor();
   if (!monitor) return;
-  const { width, height } = monitor.size;
   const scale = monitor.scaleFactor;
-  const pos = await win.outerPosition();
+  const screenW = monitor.size.width / scale;
+  const screenH = monitor.size.height / scale;
 
-  const dx = (Math.random() - 0.5) * 200 * scale;
-  const dy = (Math.random() - 0.5) * 100 * scale;
-  let nx = Math.round(pos.x + dx);
-  let ny = Math.round(pos.y + dy);
+  const dx = (Math.random() - 0.5) * 200;
+  const dy = (Math.random() - 0.5) * 100;
+  let nx = Math.round(currentX + dx);
+  let ny = Math.round(currentY + dy);
 
-  nx = Math.max(0, Math.min(nx, width - 128 * scale));
-  ny = Math.max(0, Math.min(ny, height - 128 * scale));
+  nx = Math.max(0, Math.min(nx, screenW - 128));
+  ny = Math.max(0, Math.min(ny, screenH - 128));
 
-  await win.setPosition(new PhysicalPosition(nx, ny));
+  await setPosition(nx, ny);
 }
 
 function stopWalkTimer() {
@@ -96,15 +103,13 @@ async function showPet(speciesId: string) {
 
   const monitor = await currentMonitor();
   if (monitor) {
-    const { width, height } = monitor.size;
     const scale = monitor.scaleFactor;
-    const x = Math.floor(width - 200 * scale);
-    const y = Math.floor(height - 200 * scale);
-    await win.setPosition(new PhysicalPosition(x, y));
+    const x = Math.floor(monitor.size.width / scale - 200);
+    const y = Math.floor(monitor.size.height / scale - 200);
+    await setPosition(x, y);
   }
 
-  await win.setAlwaysOnTop(true);
-  await win.show();
+  await invoke("overlay_show", { label: LABEL });
   startWalkTimer();
 }
 
@@ -112,7 +117,7 @@ async function hidePet() {
   currentSpecies = null;
   if (frameTimer !== null) { clearInterval(frameTimer); frameTimer = null; }
   if (walkTimer !== null) { clearInterval(walkTimer); walkTimer = null; }
-  await win.hide();
+  await invoke("overlay_hide", { label: LABEL });
 }
 
 async function loadCompanion() {
@@ -140,12 +145,32 @@ listen<CompanionPayload>("companion:changed", async (event) => {
 window.addEventListener("DOMContentLoaded", () => {
   loadCompanion();
   const pet = document.getElementById("pet")!;
-  pet.addEventListener("mousedown", () => {
+
+  let dragStartScreenX = 0;
+  let dragStartScreenY = 0;
+  let dragStartPetX = 0;
+  let dragStartPetY = 0;
+
+  pet.addEventListener("mousedown", (e) => {
     dragging = true;
     stopWalkTimer();
-    win.startDragging();
+    dragStartScreenX = e.screenX;
+    dragStartScreenY = e.screenY;
+    dragStartPetX = currentX;
+    dragStartPetY = currentY;
   });
-  pet.addEventListener("mouseup", () => {
+
+  window.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    const nx = dragStartPetX + (e.screenX - dragStartScreenX);
+    const ny = dragStartPetY + (e.screenY - dragStartScreenY);
+    currentX = nx;
+    currentY = ny;
+    invoke("overlay_set_position", { label: LABEL, x: nx, y: ny });
+  });
+
+  window.addEventListener("mouseup", () => {
+    if (!dragging) return;
     dragging = false;
     walkResumeTimer = window.setTimeout(() => startWalkTimer(), 30000);
   });

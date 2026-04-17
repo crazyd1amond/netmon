@@ -1,5 +1,4 @@
-import { getCurrentWindow, currentMonitor } from "@tauri-apps/api/window";
-import { PhysicalPosition } from "@tauri-apps/api/dpi";
+import { currentMonitor } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 
@@ -32,7 +31,7 @@ let currentEncounter: EncounterPayload | null = null;
 let frameTimer: number | null = null;
 let escapeTimer: number | null = null;
 
-const win = getCurrentWindow();
+const LABEL = "encounter";
 
 function dlog(msg: string) {
   console.log("[encounter]", msg);
@@ -81,31 +80,34 @@ async function resetWindow() {
   $("ball").style.cssText = "";
   $("label").className = "hidden";
   $("label").textContent = "";
-  await win.hide();
+  await invoke("overlay_hide", { label: LABEL });
 }
 
 async function positionNearCursor() {
   const monitor = await currentMonitor();
   if (!monitor) return;
-  const { width, height } = monitor.size;
   const scale = monitor.scaleFactor;
-  const winW = 180 * scale;
-  const winH = 180 * scale;
+  const screenW = monitor.size.width / scale;
+  const screenH = monitor.size.height / scale;
+  const winW = 180;
+  const winH = 180;
 
   try {
     const [cx, cy] = await invoke<[number, number]>("get_cursor_position");
-    const offsetX = (Math.random() - 0.5) * 200 * scale;
-    const offsetY = (Math.random() - 0.5) * 200 * scale;
-    let x = Math.round(cx + offsetX - winW / 2);
-    let y = Math.round(cy + offsetY - winH / 2);
-    x = Math.max(0, Math.min(x, width - winW));
-    y = Math.max(0, Math.min(y, height - winH));
-    await win.setPosition(new PhysicalPosition(x, y));
+    const cxPt = cx / scale;
+    const cyPt = cy / scale;
+    const offsetX = (Math.random() - 0.5) * 200;
+    const offsetY = (Math.random() - 0.5) * 200;
+    let x = Math.round(cxPt + offsetX - winW / 2);
+    let y = Math.round(cyPt + offsetY - winH / 2);
+    x = Math.max(0, Math.min(x, screenW - winW));
+    y = Math.max(0, Math.min(y, screenH - winH));
+    await invoke("overlay_set_position", { label: LABEL, x, y });
   } catch {
-    const margin = 40 * scale;
-    const x = Math.floor(Math.random() * Math.max(0, width - winW - margin)) + Math.floor(margin / 2);
-    const y = Math.floor(Math.random() * Math.max(0, height - winH - margin)) + Math.floor(margin / 2);
-    await win.setPosition(new PhysicalPosition(x, y));
+    const margin = 40;
+    const x = Math.floor(Math.random() * Math.max(0, screenW - winW - margin)) + Math.floor(margin / 2);
+    const y = Math.floor(Math.random() * Math.max(0, screenH - winH - margin)) + Math.floor(margin / 2);
+    await invoke("overlay_set_position", { label: LABEL, x, y });
   }
 }
 
@@ -125,9 +127,7 @@ async function showEncounter(payload: EncounterPayload) {
   // Label stays hidden until catch.
 
   await positionNearCursor();
-  await win.setAlwaysOnTop(true);
-  await win.show();
-  await win.setFocus();
+  await invoke("overlay_show", { label: LABEL });
   dlog("shown");
 
   escapeTimer = window.setTimeout(() => {

@@ -11,6 +11,7 @@ mod encounter;
 mod visit;
 mod proxy_server;
 mod system_proxy;
+mod native_overlay;
 
 pub struct AppState {
     db: Arc<Mutex<Connection>>,
@@ -121,6 +122,9 @@ pub fn run() {
             set_companion,
             get_companion,
             get_cursor_position,
+            native_overlay::overlay_show,
+            native_overlay::overlay_hide,
+            native_overlay::overlay_set_position,
         ])
         .setup(|app| {
             let data_dir = app
@@ -206,6 +210,19 @@ pub fn run() {
                 }
             })?;
             println!("Global shortcut Cmd+Shift+P registered");
+
+            app.manage(native_overlay::OverlayPanels::new());
+
+            #[cfg(target_os = "macos")]
+            {
+                let panels = app.state::<native_overlay::OverlayPanels>();
+                if let Some(w) = app.get_webview_window("encounter") {
+                    panels.convert_window("encounter", &w);
+                }
+                if let Some(w) = app.get_webview_window("pet") {
+                    panels.convert_window("pet", &w);
+                }
+            }
 
             // Prevent collection window close from destroying it — just hide.
             if let Some(collection_win) = app.get_webview_window("collection") {
