@@ -4,12 +4,13 @@
 - **名称**：数据幽灵 (Data Wraiths) —— "抓精灵 + 桌宠" 单机游戏
 - **工作目录**：`/Users/jojo/LcProjects/新项目/`
 - **技术栈**：Tauri 2 + Vite + TypeScript（前端）/ Rust + rusqlite + tokio-tungstenite（后端）
-- **完整架构与任务路线**：见 `docs/01_架构设计.md`、`docs/02_MVP任务清单.md`
+- **架构设计**：见 `docs/01_架构设计.md`
+- **MVP 任务**：见 `docs/02_MVP任务清单.md`（已全部完成）
+- **v2.0 任务**：见 `docs/05_v2.0任务清单.md`
 - **项目进展**：见 `项目状态报告.md`
 
 ## 协作模式
-- **单模型独立开发**。历史上曾用 Opus(审核) + DeepSeek(实现) 分工，`reviews/` 与 `questions/` 目录为历史存档，**不再新增内容**。
-- 不需要走"交付 → 审核 → 进入下一任务"流程，直接按 TODO.md 推进。
+- **单模型独立开发**（Claude Opus），直接按 TODO.md 推进。
 
 ## TODO.md 规则（**重要**）
 - **任何"先简化、以后再改"的决定、临时方案、硬编码、占位、已知但未修的警告，必须立即写进 `TODO.md`**。不得口头交代就略过。
@@ -28,13 +29,14 @@
 
 ## 目录约定
 ```
-docs/       # 设计文档（稳定规范，不轻易改）
-app/        # Tauri 主程序
-  src/      # 前端 TS
+docs/           # 设计文档
+app/            # Tauri 主程序
+  src/          # 前端 TS
   src-tauri/
-    src/    # Rust 后端
+    src/        # Rust 后端
     resources/  # 编译期嵌入的静态资源（如 species.json）
-assets/     # 原始素材（设计时参考，前端实际使用时按需复制到 app/src/assets/）
-TODO.md     # 延迟决策与待办（**见上方规则**）
+assets/         # 原始素材（设计参考）
+extension/      # 浏览器扩展（已弃用，保留作回退方案）
+TODO.md         # 延迟决策与待办（**见上方规则**）
 项目状态报告.md  # 当前进展快照
 ```
