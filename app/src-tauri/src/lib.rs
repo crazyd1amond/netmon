@@ -3,6 +3,8 @@ use serde::Serialize;
 use std::sync::{Arc, Mutex};
 use tauri::{Emitter, Manager, State};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{TrayIconBuilder, TrayIconEvent, MouseButton};
 
 mod ws_server;
 mod db;
@@ -234,6 +236,62 @@ pub fn run() {
                     }
                 });
             }
+
+            // System tray icon
+            let open_item = MenuItem::with_id(app, "open", "打开仓库", true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
+
+            let _tray = TrayIconBuilder::new()
+                .icon(app.default_window_icon().unwrap().clone())
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| {
+                    match event.id.as_ref() {
+                        "open" => {
+                            if let Some(win) = app.get_webview_window("collection") {
+                                let visible = win.is_visible().unwrap_or(false);
+                                if visible {
+                                    let _ = win.hide();
+                                } else {
+                                    let _ = win.show();
+                                    let _ = win.set_focus();
+                                    let _ = app.emit("collection:refresh", ());
+                                }
+                            }
+                        }
+                        "quit" => {
+                            let state = app.state::<AppState>();
+                            if let Some(service) = state.proxy_service.lock().unwrap().as_ref() {
+                                let _ = system_proxy::disable_system_proxy(service);
+                            }
+                            system_proxy::remove_state_file(&state.data_dir);
+                            app.exit(0);
+                        }
+                        _ => {}
+                    }
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        ..
+                    } = event
+                    {
+                        let app = tray.app_handle();
+                        if let Some(win) = app.get_webview_window("collection") {
+                            let visible = win.is_visible().unwrap_or(false);
+                            if visible {
+                                let _ = win.hide();
+                            } else {
+                                let _ = win.show();
+                                let _ = win.set_focus();
+                                let _ = app.emit("collection:refresh", ());
+                            }
+                        }
+                    }
+                })
+                .build(app)?;
+            println!("System tray initialized");
 
             // Start WebSocket server
             let ws_handle = app.handle().clone();
