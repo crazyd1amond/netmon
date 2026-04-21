@@ -30,9 +30,9 @@
   - **动因**：macOS 系统级限制，全屏 app 在独立 Space，alwaysOnTop 只在同 Space 内生效。
   - **解决**：TASK-V2-01 用 NSPanel + `NonactivatingPanel` styleMask + `CanJoinAllSpaces | FullScreenAuxiliary` collectionBehavior 实现。在 `native_overlay.rs` 中把 Tauri 的 NSWindow 的 contentView 移入新建的 NSPanel，hide 原窗口。
 
-- [ ] [系统托盘] 主窗口已隐藏，但目前没有托盘图标。用户无法从 UI 退出或打开仓库。
+- [x] [系统托盘] 主窗口已隐藏，但目前没有托盘图标。用户无法从 UI 退出或打开仓库。
   - **动因**：MVP 先跑通遭遇/捕捉/桌宠链路，托盘非关键路径。dev 模式可 Ctrl+C 退出。
-  - **触发**：TASK-06（仓库窗口）时一起做，用 Tauri 的 `tray` API 加菜单项（打开仓库 / 退出）。
+  - **解决**：TASK-V2-02 用 Tauri 的 `tray` API 实现。托盘菜单（打开仓库 / 退出），左键点击切换窗口，退出时清理系统代理。
 
 ## 素材与占位
 
@@ -75,8 +75,8 @@
 - [x] TASK-07 · 本地代理捕获域名（替代浏览器扩展）
 
 ### v2.0
-- [x] TASK-V2-01 · NSPanel 全屏覆盖
-- [ ] TASK-V2-02 · 系统托盘
+- [x] TASK-V2-01 · NSPanel 全屏���盖
+- [x] TASK-V2-02 · 系统托盘
 - [ ] TASK-V2-03 · 扩充精灵
 - [ ] TASK-V2-04 · 打包 + 端到端测试
 
